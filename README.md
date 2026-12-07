@@ -29,6 +29,7 @@
 | `NovReader/NovReader.csproj` | UWP 应用工程 |
 | `NovReader/Services/Legado/` | 规则、请求、书源与 JSC 托管桥 |
 | `NovReader/Views/` | 书架、搜索、阅读、书源和设置界面 |
+| `tests/NovReader.CoreTests/` | 公开离线规则、引擎 E2E 与 Mega 隐私测试 |
 | `JsBridge/` | JavaScriptCore / 原生网络桥源码与开发机构建脚本 |
 | `HANDOFF.md` | 历史构建、部署与问题定位记录 |
 
@@ -44,6 +45,16 @@ $msbuild = 'C:\Program Files (x86)\Microsoft Visual Studio\2017\Community\MSBuil
 ```
 
 输出位于 `NovReader/AppPackages/`；此命令生成的包尚需使用 Publisher 为 `CN=NovReader` 的开发证书签名。`JsBridge/build-arm-package.ps1` 还包含原生桥重编与签名流程，但依赖开发机上的 Apotheosis、LLVM、ICU、vcpkg 和证书路径，不是独立克隆后即可运行的一键入口。
+
+## 公开离线测试
+
+不依赖私有 `_devtest`、真实书源、网络或 UWP UI：
+
+```powershell
+dotnet run --project tests/NovReader.CoreTests/NovReader.CoreTests.csproj -c Release
+```
+
+测试使用合成 fixture 覆盖 Legado JSON/JSONPath、CSS/Jsoup/XPath、URL/HTML、GBK 解码、搜索→详情→目录→正文、目录/正文分页，以及 Mega adapter 默认关闭和敏感数据排除。当前 21 项全部通过；桌面测试不等于 W10M 实机验收。
 
 ## 获取与限制
 
