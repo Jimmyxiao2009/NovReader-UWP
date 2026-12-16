@@ -5,7 +5,7 @@ namespace NovReader.Mega
     public sealed class MegaNovReaderOptions
     {
         public bool Enabled { get; set; }
-        public string ApiBaseUrl { get; set; } = string.Empty;
+        public string ApiBaseUrl { get; set; } = MegaNovReaderAdapter.DefaultApiBaseUrl;
         public string AccessToken { get; set; } = string.Empty;
         public string AppId { get; set; } = string.Empty;
     }
@@ -13,11 +13,31 @@ namespace NovReader.Mega
     /// <summary>Builds minimal book integration payloads without source credentials or reading progress.</summary>
     public sealed class MegaNovReaderAdapter
     {
+        public const string DefaultApiBaseUrl = "https://api.mobilecore.win";
+        public const string LegacyTestApiBaseUrl = "https://103.236.91.136:6680";
+
         private readonly MegaNovReaderOptions _options;
 
         public MegaNovReaderAdapter(MegaNovReaderOptions options)
         {
             _options = options ?? throw new ArgumentNullException(nameof(options));
+            _options.ApiBaseUrl = MigrateLegacyApiBaseUrl(_options.ApiBaseUrl);
+        }
+
+        public static bool IsLegacyEndpoint(string address)
+        {
+            var trimmed = (address ?? string.Empty).Trim().TrimEnd('/');
+            if (string.IsNullOrEmpty(trimmed) || !Uri.TryCreate(trimmed, UriKind.Absolute, out var uri))
+                return false;
+            return string.Equals(uri.Host, "103.236.91.136", StringComparison.OrdinalIgnoreCase) && uri.Port == 6680;
+        }
+
+        public static string MigrateLegacyApiBaseUrl(string address)
+        {
+            var trimmed = (address ?? string.Empty).Trim().TrimEnd('/');
+            if (string.IsNullOrEmpty(trimmed) || IsLegacyEndpoint(trimmed))
+                return DefaultApiBaseUrl;
+            return trimmed;
         }
 
         public bool CanShare => _options.Enabled &&
