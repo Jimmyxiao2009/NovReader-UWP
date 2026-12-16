@@ -1,10 +1,11 @@
-# NovReader
+# MobileCore Read（原 NovReader）
 
 面向 **Windows 10 Mobile ARM32** 的原生 C#/XAML 小说与漫画阅读器。应用实现了部分 Legado（阅读）书源规则，并通过随包携带的 JavaScriptCore 原生桥在手机本地执行书源脚本。
 
 ## 当前功能
 
 - JSON / URL 书源导入、书源管理和书源广场，聚合搜索、书籍详情、目录与换源。
+- 搜索支持组合关键词，如「三体 刘慈欣」。勾选「精准」可要求每个词都匹配书名或作者。支持分页的书源可点「下一页」追加结果。
 - 小说正文阅读、阅读进度、主题与字体设置，章节缓存和全本下载。
 - 漫画图片并发下载、文件缓存、失败图片重试和单图缩放查看。
 - 书签与备注、本章文字查找，以及 TXT / HTML / Markdown / EPUB 导出。
@@ -44,7 +45,7 @@ $msbuild = 'C:\Program Files (x86)\Microsoft Visual Studio\2017\Community\MSBuil
   /p:AppxGeneratePrisForPortableLibrariesEnabled=false
 ```
 
-输出位于 `NovReader/AppPackages/`；此命令生成的包尚需使用 Publisher 为 `CN=NovReader` 的开发证书签名。`JsBridge/build-arm-package.ps1` 还包含原生桥重编与签名流程，但依赖开发机上的 Apotheosis、LLVM、ICU、vcpkg 和证书路径，不是独立克隆后即可运行的一键入口。
+输出位于 `NovReader/AppPackages/`；此命令生成的包尚需使用 Publisher 为 `CN=MegaApp-UwpProbe-Test` 的开发证书签名。`JsBridge/build-arm-package.ps1` 还包含原生桥重编与签名流程，但依赖开发机上的 Apotheosis、LLVM、ICU、vcpkg 和证书路径，不是独立克隆后即可运行的一键入口。
 
 ## 公开离线测试
 
@@ -54,7 +55,7 @@ $msbuild = 'C:\Program Files (x86)\Microsoft Visual Studio\2017\Community\MSBuil
 dotnet run --project tests/NovReader.CoreTests/NovReader.CoreTests.csproj -c Release
 ```
 
-测试使用合成 fixture 覆盖 Legado JSON/JSONPath、CSS/Jsoup/XPath、URL/HTML、GBK 解码、搜索→详情→目录→正文、目录/正文分页，以及 Mega adapter 默认关闭和敏感数据排除。当前 21 项全部通过；桌面测试不等于 W10M 实机验收。
+测试使用合成 fixture 覆盖 Legado JSON/JSONPath、CSS/Jsoup/XPath、URL/HTML、GBK 解码、组合搜索、搜索→详情→目录→正文、分页，以及 Mega adapter 默认关闭和敏感数据排除。
 
 ## 获取与限制
 

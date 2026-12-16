@@ -123,9 +123,16 @@ namespace NovReader.Views
                 Title = source.DisplayName,
                 Content = panel,
                 PrimaryButtonText = "保存",
-                SecondaryButtonText = "删除书源",
-                CloseButtonText = "关闭"
+                SecondaryButtonText = "关闭"
             };
+            var delete = new Button { Content = "删除书源", Margin = new Thickness(0, 8, 0, 0) };
+            bool deleteRequested = false;
+            delete.Click += (sender, args) =>
+            {
+                deleteRequested = true;
+                dialog.Hide();
+            };
+            panel.Children.Add(delete);
 
             var result = await Dialogs.ShowAsync(dialog);
             if (result == ContentDialogResult.Primary)
@@ -136,15 +143,7 @@ namespace NovReader.Views
                 SetSourceStatus("已更新书源：" + source.Name);
                 AppState.Log("更新书源设置：" + source.Name + "，启用=" + source.Enabled);
             }
-            else if (result == ContentDialogResult.Secondary)
-            {
-                AppState.Sources.Remove(source);
-                await AppState.SaveSourcesAsync();
-                ApplyFilter();
-                SetSourceStatus("已删除书源：" + source.Name);
-                AppState.Log("删除书源：" + source.Name);
-                RefreshShellHeader();
-            }
+            else if (deleteRequested) await DeleteSourceAsync(source);
         }
 
         private static string DescribeSource(BookSource s)
@@ -214,7 +213,7 @@ namespace NovReader.Views
                 Title = "导入书源 JSON",
                 Content = new ScrollViewer { Content = input },
                 PrimaryButtonText = "导入",
-                CloseButtonText = "取消"
+                SecondaryButtonText = "取消"
             };
             if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;
 
@@ -248,7 +247,7 @@ namespace NovReader.Views
             {
                 Title = "导出书源 JSON（可全选复制）",
                 Content = new ScrollViewer { Content = output },
-                CloseButtonText = "关闭"
+                SecondaryButtonText = "关闭"
             };
             await Dialogs.ShowAsync(dialog);
         }
@@ -258,12 +257,17 @@ namespace NovReader.Views
             var source = SourceView.SelectedItem as BookSource;
             if (source == null) { SetSourceStatus("请先在列表里选中要删除的书源。"); return; }
 
+            await DeleteSourceAsync(source);
+        }
+
+        private async Task DeleteSourceAsync(BookSource source)
+        {
             var confirm = new ContentDialog
             {
                 Title = "删除书源",
                 Content = "确定删除《" + source.Name + "》吗？",
                 PrimaryButtonText = "删除",
-                CloseButtonText = "取消"
+                SecondaryButtonText = "取消"
             };
             if (await Dialogs.ShowAsync(confirm) != ContentDialogResult.Primary) return;
 
@@ -371,7 +375,7 @@ namespace NovReader.Views
                 Content = "将依次下载并导入当前列表里的 " + _plaza.Count
                           + " 个合集，去重后合并到「我的书源」。合集较大时可能需要几分钟，确定继续吗？",
                 PrimaryButtonText = "开始导入",
-                CloseButtonText = "取消"
+                SecondaryButtonText = "取消"
             };
             if (await Dialogs.ShowAsync(confirm) != ContentDialogResult.Primary) return;
 
@@ -489,7 +493,7 @@ namespace NovReader.Views
                 Title = "手动添加书源",
                 Content = new ScrollViewer { Content = input },
                 PrimaryButtonText = "添加",
-                CloseButtonText = "取消"
+                SecondaryButtonText = "取消"
             };
             if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;
 

@@ -125,7 +125,7 @@ namespace NovReader.Views
             var note = new TextBox { Header = "备注（可选）", PlaceholderText = "记录一句话或阅读心得", MaxLength = 1000,
                 AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 90 };
             var result = await Dialogs.ShowAsync(new ContentDialog { Title = "添加书签", Content = note,
-                PrimaryButtonText = "保存", CloseButtonText = "取消" });
+                PrimaryButtonText = "保存", SecondaryButtonText = "取消" });
             if (result != ContentDialogResult.Primary) return;
             bookmark.Note = note.Text;
             try
@@ -183,7 +183,7 @@ namespace NovReader.Views
             var bookmark = (sender as FrameworkElement)?.DataContext as ReadingBookmark; if (bookmark == null) return;
             var note = new TextBox { Text = bookmark.Note, MaxLength = 1000, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 90 };
             if (await Dialogs.ShowAsync(new ContentDialog { Title = "书签备注", Content = note,
-                PrimaryButtonText = "保存", CloseButtonText = "取消" }) != ContentDialogResult.Primary) return;
+                PrimaryButtonText = "保存", SecondaryButtonText = "取消" }) != ContentDialogResult.Primary) return;
             bookmark.Note = note.Text;
             try { await AppState.BookmarkStore.SaveAsync(bookmark); await RefreshBookmarksAsync(); }
             catch (Exception error) { FlashHint(error.Message); }

@@ -851,8 +851,7 @@ namespace NovReader.Views
             TocList.SelectedIndex = index;
             try
             {
-                var container = TocList.ContainerFromIndex(index) as ListViewItem;
-                if (container != null) container.StartBringIntoView();
+                TocList.ScrollIntoView(_chapters[index]);
             }
             catch (Exception) { }
         }

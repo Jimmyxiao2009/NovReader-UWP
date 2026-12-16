@@ -168,7 +168,7 @@ namespace NovReader
         public void RefreshHeader()
         {
             var current = Find(_currentKey);
-            HeaderTitleText.Text = current == null ? "NovReader" : current.Title;
+            HeaderTitleText.Text = current == null ? "MobileCore Read" : current.Title;
             HeaderSearchButton.Visibility = _currentKey == "search" ? Visibility.Collapsed : Visibility.Visible;
 
             switch (_currentKey)

@@ -12,6 +12,9 @@
   <ItemGroup>
     <Compile Include="*.cs" />
     <Compile Include="..\..\NovReader\Models\*.cs" />
+    <Compile Include="..\..\NovReader\Services\SearchRanking.cs" />
+    <Compile Include="..\..\NovReader\Services\MultiSearch.cs" />
+    <Compile Include="..\..\NovReader\Services\SourceHealth.cs" />
     <Compile Include="..\..\NovReader\Mega\*.cs" />
     <Compile Include="..\..\NovReader\Services\Legado\**\*.cs" Exclude="..\..\NovReader\Services\Legado\Js\JscBackend.cs;..\..\NovReader\Services\Legado\NativeImageFetcher.cs" />
   </ItemGroup>

@@ -30,6 +30,7 @@ namespace NovReader.Services
         public bool SkipFailing = true;
         /// <summary>单个书源搜索请求的超时秒数。</summary>
         public int TimeoutSeconds = MultiSearch.DefaultTimeoutSeconds;
+        public bool MatchMultipleTerms;
     }
 
     /// <summary>
@@ -88,10 +89,13 @@ namespace NovReader.Services
 
             int skipped = 0;
             if (options.Health != null) usable = options.Health.Plan(usable, options.SkipFailing, out skipped);
-            if (usable.Count == 0) return 0;
-
             var progress = new MultiSearchProgress { Total = usable.Count, Skipped = skipped };
             var sync = new object();
+            if (usable.Count == 0)
+            {
+                Report(onProgress, progress, sync);
+                return 0;
+            }
             int next = -1;
 
             Func<Task> worker = async delegate
@@ -134,7 +138,9 @@ namespace NovReader.Services
             try
             {
                 var engine = new LegadoEngine { SearchTimeoutSeconds = options.TimeoutSeconds };
-                var books = await engine.SearchAsync(source, keyword, page).ConfigureAwait(false);
+                var books = options.MatchMultipleTerms
+                    ? await SearchBooksAsync(engine, source, keyword, page, token).ConfigureAwait(false)
+                    : await engine.SearchAsync(source, keyword, page).ConfigureAwait(false);
                 if (token.IsCancellationRequested) return;
 
                 if (books != null && books.Count > 0)
@@ -190,18 +196,45 @@ namespace NovReader.Services
             }
         }
 
+        public static async Task<IList<Book>> SearchBooksAsync(LegadoEngine engine, BookSource source,
+            string keyword, int page, CancellationToken token)
+        {
+            var books = await engine.SearchAsync(source, SearchRanking.SourceKeyword(keyword), page).ConfigureAwait(false);
+            var fallback = SearchRanking.FallbackKeyword(keyword);
+            if (fallback.Length == 0 || token.IsCancellationRequested || !String.IsNullOrEmpty(engine.LastError))
+                return books;
+            foreach (var book in books)
+                if (SearchRanking.IsRelevant(book.Name, book.Author, keyword)) return books;
+
+            // 只在完整查询没有匹配时，才向该书源补搜首词。保留原有结果供宽松模式查看。
+            IList<Book> more;
+            try { more = await engine.SearchAsync(source, fallback, page).ConfigureAwait(false); }
+            catch (Exception) when (books.Count > 0) { return books; }
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var book in books) seen.Add(book.Url);
+            foreach (var book in more)
+                if (seen.Add(book.Url)) books.Add(book);
+            return books;
+        }
+
         /// <summary>
         /// 等搜索结束，或在取消时立即返回（不等仍在进行的 HTTP 请求超时）。
         /// 取消后迟到的结果不会再回调（见 SearchAsync），所以提前返回是安全的。返回结果总数，提前返回时为 -1。
         /// </summary>
-        public static async Task<int> WhenDoneOrCancelled(Task<int> search, CancellationToken token)
+        public static Task<int> WhenDoneOrCancelled(Task<int> search, CancellationToken token)
         {
-            var cancelled = Task.Delay(Timeout.Infinite, token);
-            var first = await Task.WhenAny(search, cancelled).ConfigureAwait(true);
-            if (first == search) return await search.ConfigureAwait(true);
-            // 让后台任务的异常有人观察，避免 UnobservedTaskException
-            var ignored = search.ContinueWith(delegate (Task<int> t) { var e = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
-            return -1;
+            return WhenDoneOrCancelled(search, token, -1);
+        }
+
+        public static async Task<T> WhenDoneOrCancelled<T>(Task<T> search, CancellationToken token, T cancelledResult)
+        {
+            var cancelled = new TaskCompletionSource<bool>();
+            using (token.Register(() => cancelled.TrySetResult(true)))
+            {
+                if (await Task.WhenAny(search, cancelled.Task) == search) return await search;
+                var ignored = search.ContinueWith(t => { var e = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+                return cancelledResult;
+            }
         }
 
         public static int ClampConcurrency(int value)

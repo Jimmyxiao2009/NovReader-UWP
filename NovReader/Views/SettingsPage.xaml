@@ -151,7 +151,7 @@
 
             <!-- ==================== 关于 ==================== -->
             <TextBlock Text="关于" Style="{StaticResource SectionTextStyle}"/>
-            <TextBlock Text="NovReader" Style="{StaticResource BodyTextStyle}" FontWeight="SemiBold"/>
+            <TextBlock Text="MobileCore Read" Style="{StaticResource BodyTextStyle}" FontWeight="SemiBold"/>
             <TextBlock x:Name="AboutText" Margin="0,4,0,0" Style="{StaticResource CaptionTextStyle}"
                        TextWrapping="Wrap"/>
             <TextBlock Margin="0,8,0,0" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap"

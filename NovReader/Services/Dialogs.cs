@@ -66,7 +66,7 @@ namespace NovReader.Services
                 Title = title,
                 Content = content,
                 PrimaryButtonText = primary,
-                CloseButtonText = close
+                SecondaryButtonText = close
             });
             return result == ContentDialogResult.Primary;
         }

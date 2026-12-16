@@ -48,6 +48,9 @@ namespace NovReader.ViewModels
             _origins.Add(book);
             Raise("SourceLabel");
             Raise("OriginCount");
+            Raise("CoverUrl");
+            Raise("AuthorLine");
+            Raise("LatestLine");
         }
 
         public string Name { get { return Book.Name; } }

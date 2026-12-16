@@ -9,6 +9,7 @@ using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Navigation;
 using NovReader.Models;
 using NovReader.Services;
+using NovReader.Services.Legado;
 using NovReader.ViewModels;
 
 namespace NovReader.Views
@@ -37,6 +38,9 @@ namespace NovReader.Views
         private int _arrival;
         private int _hitCount;
         private int _skipped;
+        private int _page;
+        private bool _single;
+        private readonly HashSet<BookSource> _nextSources = new HashSet<BookSource>();
         private SortMode _sort = SortMode.Relevance;
         private bool _historyLoaded;
 
@@ -80,6 +84,7 @@ namespace NovReader.Views
         private void Scope_Changed(object sender, SelectionChangedEventArgs e)
         {
             if (!_uiReady) return;
+            MoreButton.IsEnabled = false;
             UpdateSourceBoxState();
             if (!_running) RefreshStatusIdle();
         }
@@ -95,6 +100,7 @@ namespace NovReader.Views
         private void SourceBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!_uiReady || _running) return;
+            MoreButton.IsEnabled = false;
             RefreshStatusIdle();
         }
 
@@ -204,7 +210,11 @@ namespace NovReader.Views
         private async void StartSearch(string raw)
         {
             string keyword = raw == null ? "" : raw.Trim();
-            if (keyword.Length == 0) { SetStatus("请先输入关键字。"); return; }
+            if (SearchRanking.Normalize(SearchRanking.SourceKeyword(keyword)).Length == 0)
+            {
+                SetStatus("请先输入关键字。");
+                return;
+            }
 
             // 收起软键盘，把屏幕留给结果
             ResultsView.Focus(FocusState.Programmatic);
@@ -218,31 +228,51 @@ namespace NovReader.Views
 
             var sources = new List<BookSource>();
             if (single != null) sources.Add(single);
-            else for (int i = 0; i < AppState.Sources.Count; i++) sources.Add(AppState.Sources[i]);
+            else foreach (var source in AppState.Sources)
+                if (source.Enabled && source.IsUsable) sources.Add(source);
 
-            if (sources.Count == 0) { SetStatus("没有书源可用。"); return; }
+            if (sources.Count == 0) { RefreshStatusIdle(); return; }
 
-            await RememberKeywordAsync(keyword);
-            await RunSearchAsync(keyword, sources, single != null);
+            var saveHistory = RememberKeywordAsync(keyword);
+            _single = single != null;
+            _keyword = keyword;
+            _page = 0;
+            _arrival = 0;
+            _hitCount = 0;
+            _byKey.Clear();
+            _all.Clear();
+            _results.Clear();
+            await RunSearchAsync(sources, 1);
+            await saveHistory;
         }
 
-        private async Task RunSearchAsync(string keyword, List<BookSource> sources, bool single)
+        private async void More_Click(object sender, RoutedEventArgs e)
+        {
+            if (_running || _nextSources.Count == 0) return;
+            if ((KeywordBox.Text ?? "").Trim() != _keyword)
+            {
+                StartSearch(KeywordBox.Text);
+                return;
+            }
+            await RunSearchAsync(new List<BookSource>(_nextSources), _page + 1);
+        }
+
+        private async Task RunSearchAsync(List<BookSource> sources, int page)
         {
             if (_cancel != null) _cancel.Cancel();
             var cancel = new CancellationTokenSource();
             _cancel = cancel;
             int generation = ++_generation;
 
-            _keyword = keyword;
-            _arrival = 0;
-            _hitCount = 0;
+            string keyword = _keyword;
+            bool single = _single;
             _skipped = 0;
-            _byKey.Clear();
-            _all.Clear();
-            _results.Clear();
+            _nextSources.Clear();
             _running = true;
             UpdatePanels();
 
+            MoreButton.IsEnabled = false;
+            ScopeBox.IsEnabled = SourceBox.IsEnabled = false;
             StopButton.IsEnabled = true;
             SearchProgress.Visibility = Visibility.Visible;
             SearchProgress.IsIndeterminate = true;
@@ -259,28 +289,26 @@ namespace NovReader.Views
             {
                 if (single)
                 {
-                    // 指定书源时走共享引擎，「调试」页才能看到这次请求的详情；停用的书源也允许单独测试
-                    var books = await AppState.Engine.SearchAsync(sources[0], keyword, 1);
-                    AppState.LastUsedEngine = AppState.Engine;
-                    if (generation == _generation && !cancel.IsCancellationRequested)
+                    var engine = new LegadoEngine { SearchTimeoutSeconds = MultiSearch.DefaultTimeoutSeconds };
+                    var pending = MultiSearch.SearchBooksAsync(engine, sources[0], keyword, page, cancel.Token);
+                    var books = await MultiSearch.WhenDoneOrCancelled(pending, cancel.Token, null);
+                    if (books != null && generation == _generation && !cancel.IsCancellationRequested)
                     {
-                        for (int i = 0; i < books.Count; i++)
-                        {
-                            if (books[i].Source == null) books[i].Source = sources[0];
-                            Accept(books[i]);
-                        }
+                        AppState.LastUsedEngine = engine;
+                        total = books.Count;
+                        if (total == 0 && !String.IsNullOrEmpty(engine.LastError)) error = engine.LastError;
+                        for (int i = 0; i < books.Count; i++) Accept(books[i]);
                     }
-                    total = books.Count;
-                    if (books.Count == 0 && !String.IsNullOrEmpty(AppState.Engine.LastError))
-                        error = AppState.Engine.LastError;
                 }
                 else
                 {
+                    var options = AppState.SearchOptions();
+                    options.MatchMultipleTerms = true;
                     total = await MultiSearch.WhenDoneOrCancelled(MultiSearch.SearchAsync(
-                        sources, keyword, 1, concurrency,
+                        sources, keyword, page, concurrency,
                         delegate (IList<Book> books) { OnBatch(books, generation); },
                         delegate (MultiSearchProgress p) { OnProgress(p, generation); },
-                        cancel.Token, AppState.SearchOptions()), cancel.Token);
+                        cancel.Token, options), cancel.Token);
                     if (total < 0) total = _hitCount;
                     var ignoredSave = AppState.SaveHealthAsync();
                 }
@@ -296,20 +324,24 @@ namespace NovReader.Views
 
             // 让排在 Normal 优先级的最后一批结果先落到列表里，再写总结
             await Dispatcher.RunAsync(CoreDispatcherPriority.Low, delegate { });
+            if (generation != _generation) return;
 
             _running = false;
             _cancel = null;
+            ScopeBox.IsEnabled = SourceBox.IsEnabled = true;
             StopButton.IsEnabled = false;
             SearchProgress.Visibility = Visibility.Collapsed;
-            // 书源数会在搜索过程中变化，结束时按最终数据再排一次
-            if (_sort == SortMode.SourceCount || _sort == SortMode.Relevance) Rebuild();
             UpdatePanels();
 
             AppState.Log("搜索《" + keyword + "》" + (single ? "[" + sources[0].Name + "]" : "[聚合]")
                          + " -> " + total + " 条命中，合并为 " + _all.Count + " 本");
 
+            if (error == null && !cancel.IsCancellationRequested) _page = page;
+            else if (page > 1) _nextSources.UnionWith(sources);
+            MoreButton.IsEnabled = _nextSources.Count > 0 && _page > 0;
             if (error != null) { SetStatus("搜索失败：" + error); return; }
             if (cancel.IsCancellationRequested) { SetStatus("已停止。保留已找到的 " + _results.Count + " 本。"); return; }
+            if (page > 1 && _nextSources.Count == 0) { SetStatus("没有更多结果，已保留前面找到的书籍。"); return; }
             SetStatus(Summary(true));
         }
 
@@ -322,7 +354,7 @@ namespace NovReader.Views
             if (books == null || books.Count == 0) return;
             var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, delegate
             {
-                if (generation != _generation) return;
+                if (generation != _generation || !_running || _cancel.IsCancellationRequested) return;
                 // Dispatcher 回调里的异常会被静默吞掉（之前出现过“36 条命中，合并为 0 本”），这里逐条兜住并记日志
                 for (int i = 0; i < books.Count; i++)
                 {
@@ -335,19 +367,34 @@ namespace NovReader.Views
 
         private void Accept(Book book)
         {
-            _hitCount++;
+            if (book == null || String.IsNullOrWhiteSpace(book.Name)) return;
             string key = SearchRanking.BookKey(book.Name, book.Author);
             SearchResultItem existing;
             if (_byKey.TryGetValue(key, out existing))
             {
+                int count = existing.OriginCount;
                 existing.AddOrigin(book);
+                if (count == existing.OriginCount) return;
+                RecordHit(book.Source);
+                if (_sort == SortMode.SourceCount || _sort == SortMode.Relevance)
+                {
+                    if (_results.Remove(existing)) Insert(existing);
+                }
                 return;
             }
 
+            RecordHit(book.Source);
             var item = new SearchResultItem(book, book.Source, _keyword, _arrival++);
             _byKey[key] = item;
             _all.Add(item);
             if (PassesFilter(item)) Insert(item);
+        }
+
+        private void RecordHit(BookSource source)
+        {
+            _hitCount++;
+            if (source != null && !_nextSources.Contains(source) && SearchRanking.SupportsPaging(source.SearchUrl))
+                _nextSources.Add(source);
         }
 
         private bool PassesFilter(SearchResultItem item)
@@ -412,9 +459,11 @@ namespace NovReader.Views
         {
             if (_all.Count == 0)
             {
-                return SingleSourceMode
+                if (!finished) return "正在搜索…";
+                if (_skipped > 0) return "没有找到匹配的书籍。已跳过 " + _skipped + " 个近期失效的书源。";
+                return _single
                     ? "没有结果。可到「调试」页查看请求详情。"
-                    : "所有书源都没有结果。多数在线书源已失效，可换关键字或换书源再试。";
+                    : "没有找到匹配的书籍，请尝试缩短关键词或切换书源。";
             }
             string text = (finished ? "共 " : "已找到 ") + _results.Count + " 本";
             if (_results.Count != _all.Count) text += "（精准搜索过滤掉 " + (_all.Count - _results.Count) + " 本）";
@@ -428,7 +477,7 @@ namespace NovReader.Views
             // 回调来自线程池，必须切回 UI 线程
             var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.Low, delegate
             {
-                if (generation != _generation || !_running) return;
+                if (generation != _generation || !_running || _cancel.IsCancellationRequested) return;
                 if (p.Total > 0)
                 {
                     SearchProgress.IsIndeterminate = false;
@@ -463,6 +512,10 @@ namespace NovReader.Views
             if (_cancel != null) _cancel.Cancel();
             _generation++;
             _running = false;
+            _cancel = null;
+            _nextSources.Clear();
+            MoreButton.IsEnabled = false;
+            ScopeBox.IsEnabled = SourceBox.IsEnabled = true;
             StopButton.IsEnabled = false;
             SearchProgress.Visibility = Visibility.Collapsed;
             KeywordBox.Text = "";

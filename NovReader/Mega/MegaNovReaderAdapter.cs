@@ -59,7 +59,7 @@ namespace NovReader.Mega
                 payload = new { book_id = bookId, title, author, cover_url = coverUrl },
                 fallback_title = title,
                 fallback_url = (string)null,
-                actions = new[] { new { action_id = "open_book", label = "Open in NovReader", uri = "novreader://book/" + Uri.EscapeDataString(bookId), requires_installed_app = true } },
+                actions = new[] { new { action_id = "open_book", label = "Open in MobileCore Read", uri = "novreader://book/" + Uri.EscapeDataString(bookId), requires_installed_app = true } },
                 audience = "self"
             };
         }

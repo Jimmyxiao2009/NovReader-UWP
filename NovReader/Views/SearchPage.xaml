@@ -16,7 +16,7 @@
 
         <!-- ==================== 搜索框 ==================== -->
         <AutoSuggestBox x:Name="KeywordBox" Grid.Row="0" Margin="12,12,12,0"
-                        PlaceholderText="书名或作者" QueryIcon="Find"
+                        PlaceholderText="书名、作者或组合，如 三体 刘慈欣" QueryIcon="Find"
                         AutomationProperties.Name="搜索关键字"
                         TextChanged="KeywordBox_TextChanged"
                         SuggestionChosen="KeywordBox_SuggestionChosen"
@@ -41,7 +41,7 @@
 
             <CheckBox x:Name="PreciseCheck" Grid.Column="1" Content="精准" Margin="12,0,0,0" MinWidth="0"
                       AutomationProperties.Name="精准搜索"
-                      ToolTipService.ToolTip="只保留书名或作者包含关键字的结果"
+                      ToolTipService.ToolTip="每个关键词都要在书名或作者中出现"
                       Checked="Precise_Changed" Unchecked="Precise_Changed"/>
 
             <ComboBox x:Name="SourceBox" Grid.Row="1" Grid.ColumnSpan="2" HorizontalAlignment="Stretch"
@@ -129,6 +129,8 @@
 
         <!-- ==================== 应用栏 ==================== -->
         <CommandBar x:Name="SearchBar" Grid.Row="4" ClosedDisplayMode="Compact">
+            <AppBarButton x:Name="MoreButton" Icon="Next" Label="下一页" IsEnabled="False"
+                          Click="More_Click"/>
             <AppBarButton x:Name="StopButton" Icon="Stop" Label="停止" IsEnabled="False"
                           Click="Cancel_Click"/>
             <AppBarButton x:Name="SortButton" Icon="Sort" Label="排序" IsEnabled="False">

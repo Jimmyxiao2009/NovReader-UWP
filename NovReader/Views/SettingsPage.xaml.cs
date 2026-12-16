@@ -365,7 +365,7 @@ namespace NovReader.Views
                 Title = "清空本地缓存",
                 Content = "会删除本地保存的正文、目录和漫画图片，下次阅读需重新下载。确定继续吗？",
                 PrimaryButtonText = "清空",
-                CloseButtonText = "取消"
+                SecondaryButtonText = "取消"
             };
             if (await Dialogs.ShowAsync(confirm) != ContentDialogResult.Primary) return;
 
@@ -384,7 +384,7 @@ namespace NovReader.Views
                 Title = "清空书架",
                 Content = "会移除全部书架条目与阅读进度（不影响书源）。确定继续吗？",
                 PrimaryButtonText = "清空",
-                CloseButtonText = "取消"
+                SecondaryButtonText = "取消"
             };
             if (await Dialogs.ShowAsync(confirm) != ContentDialogResult.Primary) return;
 
